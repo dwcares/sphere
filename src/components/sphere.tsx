@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, Suspense, useMemo } from 'react';
+import { useRef, useState, Suspense, useMemo, type ChangeEvent } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Environment } from '@react-three/drei';
 import { CanvasTexture } from 'three';
@@ -74,6 +74,7 @@ interface SphereProps {
 	sphereColor: string;
 	isRotating: boolean;
 	scale: number;
+	imageTexture: CanvasTexture | null;
 }
 
 function createEmojiTexture(emoji: string, size = 512, scale = 1) {
@@ -109,7 +110,8 @@ function AnimatedSphere({
 	animationSpeed,
 	sphereColor,
 	isRotating,
-	scale
+	scale,
+	imageTexture
 }: SphereProps) {
 	const sphereRef = useRef<any>(null);
 	const materialRef = useRef<any>(null);
@@ -119,6 +121,7 @@ function AnimatedSphere({
 	const emojiTexture = useMemo(() => {
 		return createEmojiTexture(selectedEmoji.emoji, 512, scale);
 	}, [selectedEmoji.emoji, scale]);
+	const texture = imageTexture || emojiTexture;
 
 	useFrame((state) => {
 		const time = state.clock.elapsedTime;
@@ -193,12 +196,12 @@ function AnimatedSphere({
 				<sphereGeometry args={[2.5, 64, 64]} />
 				<meshStandardMaterial
 					ref={materialRef}
-					color={sphereColor}
+					color="#ffffff"
 					metalness={0.8}
 					roughness={0.2}
 					emissive={sphereColor}
 					emissiveIntensity={0.3}
-					map={emojiTexture}
+					map={texture}
 					transparent={true}
 				/>
 			</mesh>
@@ -224,7 +227,14 @@ function AnimatedSphere({
 	);
 }
 
-function Scene({ selectedEmoji, animationSpeed, sphereColor, isRotating, scale }: SphereProps) {
+function Scene({
+	selectedEmoji,
+	animationSpeed,
+	sphereColor,
+	isRotating,
+	scale,
+	imageTexture
+}: SphereProps) {
 	return (
 		<>
 			<Environment preset="night" />
@@ -240,6 +250,7 @@ function Scene({ selectedEmoji, animationSpeed, sphereColor, isRotating, scale }
 				sphereColor={sphereColor}
 				isRotating={isRotating}
 				scale={scale}
+				imageTexture={imageTexture}
 			/>
 		</>
 	);
@@ -251,6 +262,19 @@ export default function VegasSphere() {
 	const [sphereColor, setSphereColor] = useState('#1a1a2e');
 	const [isRotating, setIsRotating] = useState(true);
 	const [scale, setScale] = useState(1);
+	const [imageTexture, setImageTexture] = useState<CanvasTexture | null>(null);
+
+	const handleImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		if (!file) return;
+		const img = new Image();
+		img.onload = () => {
+			const texture = new CanvasTexture(img);
+			texture.needsUpdate = true;
+			setImageTexture(texture);
+		};
+		img.src = URL.createObjectURL(file);
+	};
 
 	const colors = [
 		{ name: 'Vegas Blue', value: '#1a1a2e' },
@@ -281,6 +305,7 @@ export default function VegasSphere() {
 							sphereColor={sphereColor}
 							isRotating={isRotating}
 							scale={scale}
+							imageTexture={imageTexture}
 						/>
 						<OrbitControls
 							enableZoom={true}
@@ -303,10 +328,12 @@ export default function VegasSphere() {
 				{/* Current emoji info */}
 				<div className="absolute bottom-4 left-4 rounded-lg bg-black/50 p-3 text-white backdrop-blur-sm">
 					<div className="flex items-center gap-3">
-						<span className="text-2xl">{selectedEmoji.emoji}</span>
+						<span className="text-2xl">{imageTexture ? '🖼️' : selectedEmoji.emoji}</span>
 						<div>
-							<p className="font-semibold">{selectedEmoji.name}</p>
-							<p className="text-xs opacity-70">{selectedEmoji.description}</p>
+							<p className="font-semibold">{imageTexture ? 'Custom Image' : selectedEmoji.name}</p>
+							<p className="text-xs opacity-70">
+								{imageTexture ? 'Uploaded PNG texture' : selectedEmoji.description}
+							</p>
 						</div>
 					</div>
 				</div>
@@ -337,6 +364,7 @@ export default function VegasSphere() {
 								onChange={(e) => {
 									const emoji = emojis.find((em) => em.name === e.target.value);
 									if (emoji) setSelectedEmoji(emoji);
+									setImageTexture(null);
 								}}
 								className="h-12 w-full rounded-md border border-gray-500 bg-gray-700 px-3 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
 							>
@@ -346,6 +374,13 @@ export default function VegasSphere() {
 									</option>
 								))}
 							</select>
+
+							<input
+								type="file"
+								accept="image/png"
+								onChange={handleImageUpload}
+								className="w-full cursor-pointer rounded-md border border-gray-500 bg-gray-700 p-2 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+							/>
 						</div>
 
 						{/* Animation Speed */}
@@ -431,6 +466,7 @@ export default function VegasSphere() {
 										setSelectedEmoji(emojis[Math.floor(Math.random() * emojis.length)]);
 										setSphereColor(colors[Math.floor(Math.random() * colors.length)].value);
 										setAnimationSpeed(Math.random() * 2 + 0.5);
+										setImageTexture(null);
 									}}
 									className="h-10 rounded-md bg-purple-600 text-white transition-colors hover:bg-purple-700"
 								>
@@ -454,6 +490,7 @@ export default function VegasSphere() {
 										setScale(1);
 										setSphereColor('#1a1a2e');
 										setIsRotating(true);
+										setImageTexture(null);
 									}}
 									className="h-10 rounded-md border border-gray-500 text-white transition-colors hover:bg-gray-700"
 								>
@@ -471,7 +508,7 @@ export default function VegasSphere() {
 								<span>🔍</span> Scroll to zoom in/out
 							</p>
 							<p className="flex items-center gap-2">
-								<span>✨</span> Emoji is rendered ON the sphere surface!
+								<span>✨</span> Emoji or image is rendered ON the sphere surface!
 							</p>
 						</div>
 					</div>
